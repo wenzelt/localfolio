@@ -2,9 +2,17 @@
 
 Release notes and validation: [v0.2.0](docs/releases/v0.2.0.md) (earlier: [v0.1.0](docs/releases/v0.1.0.md)).
 
-A self-hosted, single-owner portfolio tracker inspired by Ghostfolio. It reads a Ghostfolio JSON export, caches Yahoo Finance prices and USD/EUR rates with a Python `yfinance` worker, and shows EUR performance on a password-protected dashboard. Scope and acceptance criteria: [docs/user-stories.md](docs/user-stories.md).
+A self-hosted, single-owner portfolio tracker inspired by Ghostfolio. It reads a Ghostfolio JSON export, caches Yahoo Finance prices, USD/EUR rates, and `*-EUR` crypto prices (via the public Bitvavo API) with a Python worker, and shows EUR performance on a password-protected dashboard. Scope and acceptance criteria: [docs/user-stories.md](docs/user-stories.md).
 
 Optional AI-client integration: [local MCP server setup and write safeguards](docs/mcp.md).
+
+## Dashboard features
+
+- **Multi-account filtering & Favorite view:** Switch between **All accounts**, a single account, or a custom multi-account selection, and save a `★ Favorite` view in a browser cookie.
+- **On-demand price refresh:** Use **Refresh prices** in the dashboard header to fetch the latest 7 days of prices and FX rates through the internal `worker-refresh` service (authenticated, 60-second cooldown).
+- **Detailed positions analysis:** Expand **All positions - detailed analysis** for a sortable table with quantity, weighted average buy price, current price, invested capital, portfolio share %, market value, and unrealized P/L (€ and %).
+- **Collapsible layout & Ledger Dark theme:** **All daily changes** under the daily heatmap, **All positions - detailed analysis**, and **Country exposure** can be expanded on demand. The theme picker includes a dedicated **Ledger Dark** theme.
+- **Crypto (`*-EUR`) support:** Search and price supported `*-EUR` crypto pairs directly in **Add buy** and in the worker via Bitvavo’s public API (no API key required).
 
 ## Setup
 
@@ -57,46 +65,48 @@ Run the remaining commands from this folder. If you downloaded a ZIP instead, ex
 
    **Keep `.env` private.** Do not share it, include it in screenshots, or commit it to Git. `.env` is git-ignored, meaning Git normally skips it. Leave the other settings at their defaults for your first local setup. If you already have a `.env`, keep it rather than overwriting it.
 
-2. Start the database and the dashboard:
+2. Start the database, the dashboard, and the internal price-refresh worker:
 
    ```sh
    docker compose --profile app up -d --build
    ```
 
-   The dashboard is at <http://127.0.0.1:3000>. Sign in with the `APP_PASSWORD` from your `.env`. The dashboard stays empty until you add data in the next steps. PostgreSQL data lives in the named volume `portfolio-db` and survives restarts and rebuilds.
+   The dashboard is at [http://127.0.0.1:3000](http://127.0.0.1:3000). Sign in with the `APP_PASSWORD` from your `.env`. The dashboard stays empty until you add data in the next steps. PostgreSQL data lives in the named volume `portfolio-db` and survives restarts and rebuilds. The `worker-refresh` container stays internal to the Docker network (no host port exposed) and powers the dashboard's **Refresh prices** button.
 
 3. Add your data in the browser. Choose whichever route fits you:
 
-   - **Coming from Ghostfolio?** Download the JSON file from Ghostfolio's activities export. Open <http://127.0.0.1:3000/import/ghostfolio>, select that file and choose **Import export**. JSON is a structured data file; you do not need to edit it. The page reports how many records were created or skipped. Uploading the identical export again adds nothing; an invalid export saves nothing.
-   - **Just trying the app?** Download [the sample export](docs/examples/ghostfolio-export.sample.json) and upload it the same way. It contains fictional example data. Use a separate test installation if you do not want example records mixed with real ones.
-   - **No Ghostfolio data?** Use **Manage accounts** and **Add buy** below, or **Import positions** for a spreadsheet.
+- **Coming from Ghostfolio?** Download the JSON file from Ghostfolio's activities export. Open [http://127.0.0.1:3000/import/ghostfolio](http://127.0.0.1:3000/import/ghostfolio), select that file and choose **Import export**. JSON is a structured data file; you do not need to edit it. The page reports how many records were created or skipped. Uploading the identical export again adds nothing; an invalid export saves nothing.
+- **Just trying the app?** Download [the sample export](docs/examples/ghostfolio-export.sample.json) and upload it the same way. It contains fictional example data. Use a separate test installation if you do not want example records mixed with real ones.
+- **No Ghostfolio data?** Use **Manage accounts** and **Add buy** below, or **Import positions** for a spreadsheet.
 
    More about supported exports: [docs/local-import.md](docs/local-import.md). The optional command-line route is documented after the setup steps.
 
 4. Create accounts with **Manage accounts** on the dashboard (`/accounts`): enter a name, EUR or USD currency, and an optional comment. Exact duplicate names are rejected. The page lists account activity and lets you permanently delete an account and all its transactions after typing its exact name. Deletion cannot be undone; back up first if needed.
 
    Details and validation rules: [docs/local-import.md](docs/local-import.md#manual-entry).
-   Purchases can also be added in the web app (**Add buy**), with search-as-you-type symbol lookup: [docs/local-import.md](docs/local-import.md#adding-a-buy-in-the-web-app).
+   Purchases can also be added in the web app (**Add buy**), with search-as-you-type symbol lookup for Yahoo Finance securities and supported `*-EUR` crypto pairs (via Bitvavo): [docs/local-import.md](docs/local-import.md#adding-a-buy-in-the-web-app).
 
    Current holdings can be loaded from a spreadsheet with **Import positions** on the dashboard (`/import`). Download the CSV template there; its header is `account,symbol,quantity,average_price,currency,date`. You get a preview before anything is saved, and repeat uploads skip identical rows. Rules: [docs/local-import.md](docs/local-import.md#bulk-import-through-the-ui).
 
    **Export transactions** on the dashboard downloads every transaction as one CSV file, oldest first, with the header `date,account,type,symbol,quantity,unit_price,fee,currency,comment,tags`. Use it to check your records in a spreadsheet. It is a readable copy, not a backup and not an import file; for a restorable copy see Backup and restore below. Columns and details: [docs/local-import.md](docs/local-import.md#exporting-transactions).
 
-5. Fetch prices and rates with the worker ([docs/yfinance-worker.md](docs/yfinance-worker.md)). Until this has run once, the dashboard has holdings but no prices. The one-off refresh derives everything it needs from your ledger:
+5. Fetch prices and rates with the worker ([docs/yfinance-worker.md](docs/yfinance-worker.md)). Until this has run once, the dashboard has holdings but no prices. The one-off refresh derives everything it needs from your ledger (fetching equities/ETFs from Yahoo Finance and `*-EUR` crypto pairs from Bitvavo):
 
    ```sh
    docker compose run --rm --entrypoint python worker -m worker.refresh --dry-run   # preview the range, no network
    docker compose run --rm --entrypoint python worker -m worker.refresh
    ```
 
-   The optional `scheduler` profile repeats the refresh every `REFRESH_INTERVAL_SECONDS` (default 86400) set in `.env`.
-   For intraday prices, also start the `live` profile (`docker compose --profile live up -d live`): it re-fetches only the last week of prices for held symbols and today's FX every `LIVE_REFRESH_INTERVAL_SECONDS` (default 300), and the open dashboard reloads its data every minute while the tab is visible. Yahoo quotes can be delayed by up to about 15 minutes depending on the exchange.
+   For ongoing updates, click **Refresh prices** directly in the dashboard header to run a 7-day intraday refresh for all held positions and FX rates (use the one-off command above whenever you add a new asset with older historical trades).
 
-Yahoo Finance is an unofficial source: it may rate limit or change without notice. A failed refresh keeps the previously cached values, and the dashboard warns when prices or exchange rates are more than seven days old.
+   The optional `scheduler` profile repeats the full refresh every `REFRESH_INTERVAL_SECONDS` (default 86400) set in `.env`.
+   For automatic intraday updates, also start the `live` profile (`docker compose --profile live up -d live`): it re-fetches the last week of prices for held symbols and today's FX every `LIVE_REFRESH_INTERVAL_SECONDS` (default 300). Yahoo quotes can be delayed by up to about 15 minutes depending on the exchange.
+
+Yahoo Finance is an unofficial source: it may rate limit or change without notice (incomplete `NaN` weekend rows for European ETFs are skipped automatically). A failed refresh keeps the previously cached values, and the dashboard warns when prices or exchange rates are more than seven days old.
 
 ### What the setup commands do
 
-Docker runs separate **containers** (isolated processes) for the website, database and price worker. **Compose** starts these services together. A **profile** selects an optional service, such as `app` for the website. `--build` prepares its software, and `-d` leaves it running in the background. The first build can take several minutes.
+Docker runs separate **containers** (isolated processes) for the website, database and price worker. **Compose** starts these services together. A **profile** selects an optional service, such as `app` for the website and `worker-refresh`. `--build` prepares its software, and `-d` leaves it running in the background. The first build can take several minutes.
 
 The address `127.0.0.1` refers to this computer. Open the link in a browser on the same computer running Docker, not on a different phone or laptop. For a home server, read the networking section below before changing this setting.
 
@@ -104,7 +114,7 @@ A **volume** is Docker's persistent storage. Your `portfolio-db` volume holds th
 
 ### Stop, restart and update
 
-Stop the website and database without deleting your data:
+Stop the website, refresh worker, and database without deleting your data:
 
 ```sh
 docker compose --profile app stop
@@ -116,7 +126,7 @@ Start them again:
 docker compose --profile app up -d
 ```
 
-After Docker or the host restarts, the database, the web app and the optional `live` and `scheduler` services restart automatically. Anything you stopped yourself, for example with `docker compose stop` or `docker compose --profile app stop`, stays stopped until you start it again.
+After Docker or the host restarts, the database, the web app, `worker-refresh`, and the optional `live` and `scheduler` services restart automatically. Anything you stopped yourself, for example with `docker compose stop` or `docker compose --profile app stop`, stays stopped until you start it again.
 
 To update a Git-cloned installation, make a backup first, then run:
 
@@ -171,7 +181,7 @@ For installations that imported before the normalized ledger existed, `npm run m
 - **`docker` is not recognised or cannot connect:** check that Docker is installed and running. Reopen the terminal after installing it.
 - **Compose cannot find its configuration file:** your terminal is in the wrong folder. Run `cd localfolio` (or open a terminal in the project folder).
 - **`DATABASE_URL is required` from `npm run import:ghostfolio`:** add the `DATABASE_URL` line from the optional command-line section to `.env`. Check that the database is up with `docker compose ps`.
-- **Prices missing or stale:** run the refresh in step 5 and read its summary. Yahoo can hit a rate limit; wait and try again, since failed refreshes keep the previous values.
+- **Prices missing or stale:** click **Refresh prices** in the dashboard header or run the refresh in step 5 and read its summary. Yahoo can hit a rate limit; wait and try again, since failed refreshes keep the previous values.
 - **Setup stops with `Set POSTGRES_PASSWORD`:** the variable is empty in `.env`.
 
 ## Upgrading
@@ -210,7 +220,7 @@ On the server, use the same application revision and PostgreSQL 17 (or a compati
 ```sh
 docker compose up -d --wait db
 npm run portfolio:restore -- /safe/path/portfolio-2026-10-21.dump
-docker compose --profile app up -d --build app
+docker compose --profile app up -d --build
 ```
 
 Restore requires an empty `portfolio` database and runs in a single transaction: an error rolls back the restore. Existing data is refused, never deleted. If the target already has data, stop here and back it up; do not remove the volume to bypass this guard. Restore only trusted archives, because a PostgreSQL dump can contain executable database definitions.
@@ -244,4 +254,4 @@ npx playwright install chromium firefox webkit
 npm run test:e2e
 ```
 
-The browser suite starts its own app at `http://127.0.0.1:3100`, signs in with throwaway test credentials, and creates then drops the `e2e_dashboard` schema in `portfolio_test`. It reads connection details from `.env` but replaces the database name; it does not use the real portfolio or app password. Keep port 3100 free and run only one browser suite at a time.
+The browser suite starts its own app at `[http://127.0.0.1:3100](http://127.0.0.1:3100)`, signs in with throwaway test credentials, and creates then drops the `e2e_dashboard` schema in `portfolio_test`. It reads connection details from `.env` but replaces the database name; it does not use the real portfolio or app password. Keep port 3100 free and run only one browser suite at a time.
