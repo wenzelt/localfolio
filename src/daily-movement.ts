@@ -10,8 +10,14 @@ import type { HistoricalPrice } from './price-history'
 
 // One position per symbol: it does not matter which account holds it, so the accounts are only named.
 export type DailyMovementItem = {
-  accountNames: string[]; symbol: string
-  value: string | null; change: string | null; changePercent: string | null; observedOn: string | null; previousOn: string | null
+  accountNames: string[]
+  symbol: string
+  currentPrice: string | null
+  value: string | null
+  change: string | null
+  changePercent: string | null
+  observedOn: string | null
+  previousOn: string | null
 }
 type MovementTrade = { accountId: string; symbol: string; type: 'BUY' | 'SELL'; quantity: string; date: string }
 
@@ -63,7 +69,9 @@ export function dailyMovement(
     const identity = { accountNames, symbol }
     const bars = barsBySymbol.get(symbol) ?? []
     const newest = latest(bars, asOf)
-    if (newest === undefined) return [{ ...identity, value: null, change: null, changePercent: null, observedOn: null, previousOn: null }]
+    if (newest === undefined) {
+      return [{ ...identity, currentPrice: null, value: null, change: null, changePercent: null, observedOn: null, previousOn: null }]
+    }
     const close = decimalToFraction(newest.close)
     const rate = newest.currency === 'EUR' ? decimalToFraction('1') : latest(rates, asOf)?.eurPerUsd
     const previous = bars[bars.indexOf(newest) - 1]
@@ -71,12 +79,14 @@ export function dailyMovement(
     const base = reference && decimalToFraction(reference.close)
     // The previous close is valued at the rate of its own day, as the chart values that day.
     const baseRate = reference && (reference.currency === 'EUR' ? decimalToFraction('1') : latest(rates, reference.observedOn)?.eurPerUsd)
+    const unitEur = rate === undefined ? null : multiply(close, rate)
     return [{
       ...identity,
-      value: rate === undefined ? null : formatFraction(multiply(multiply(quantity, close), rate)),
+      currentPrice: unitEur === null ? null : formatFraction(unitEur),
+      value: unitEur === null ? null : formatFraction(multiply(quantity, unitEur)),
       // The session's gain in EUR, including what the exchange rate did to the previous close, so it matches the chart.
-      change: rate === undefined || base === undefined || baseRate === undefined || base.numerator === 0n ? null
-        : formatFraction(multiply(quantity, subtract(multiply(close, rate), multiply(base, baseRate)))),
+      change: unitEur === null || base === undefined || baseRate === undefined || base.numerator === 0n ? null
+        : formatFraction(multiply(quantity, subtract(unitEur, multiply(base, baseRate)))),
       changePercent: base === undefined || base.numerator === 0n ? null : formatFraction(multiply(divide(subtract(close, base), base), hundred)),
       observedOn: newest.observedOn,
       previousOn: reference?.observedOn ?? null,
@@ -84,9 +94,12 @@ export function dailyMovement(
   })
 }
 
-export async function readDailyMovement(sql: Sql, asOf: string): Promise<DailyMovementItem[]> {
+export async function readDailyMovement(sql: Sql, asOf: string, accountFilter?: string | string[]): Promise<DailyMovementItem[]> {
   const ledger = await readLedger(sql)
-  const included = ledger.accounts.filter((account) => !account.isExcluded)
+  const allowed = accountFilter === undefined
+    ? null
+    : new Set(Array.isArray(accountFilter) ? accountFilter : [accountFilter])
+  const included = ledger.accounts.filter((account) => !account.isExcluded && (allowed === null || allowed.has(account.id)))
   const ids = new Set(included.map((account) => account.id))
   const trades = tradesOf(ledger.activities).filter((trade) => ids.has(trade.accountId))
   if (trades.length === 0) return []

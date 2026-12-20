@@ -15,6 +15,12 @@
     --warning: #302a19; --warning-text: #f1deaa; --warning-edge: #a9852c;
   }
 }
+html[data-theme="ledger-dark"] {
+  color-scheme: dark;
+  --bg: #0d1117; --surface: #151b23; --raised: #1f2731; --text: #eaeef3; --muted: #98a2b0; --border: #252d38; --rule: #1d242d; --control: #3a4554;
+  --positive: #4cc38a; --negative: #ff808b; --chart: #7ba8f0; --accent: #eaeef3; --on-accent: #0d1117;
+  --warning: #302a19; --warning-text: #f1deaa; --warning-edge: #a9852c;
+}
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
 main { max-width: 1040px; margin: auto; padding: 0 24px 48px; }
@@ -111,6 +117,7 @@ button:hover { background: var(--raised); }
 /* Each swatch shows its theme's own colours, so it reads the same whichever theme is on. */
 .swatch { flex-shrink: 0; width: 24px; height: 24px; border: 6px solid; border-radius: 4px; }
 .swatch[data-swatch="ledger"] { background: #f2f4f7; border-color: #1d5fbf; }
+.swatch[data-swatch="ledger-dark"] { background: #0d1117; border-color: #7ba8f0; }
 .swatch[data-swatch="vaporwave"] { background: #00ffff; border-color: #ff00ff; }
 .swatch[data-swatch="popart"] { background: #ffd447; border-color: #d71920; }
 .period { display: flex; flex-shrink: 0; align-items: center; gap: 10px; }
@@ -167,6 +174,9 @@ main:has(.period[aria-busy="true"]) .chart { opacity: .45; }
 }
 @media (prefers-color-scheme: dark) {
   .period select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2398a2b0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+}
+html[data-theme="ledger-dark"] .period select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2398a2b0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
 }
 @media (prefers-reduced-motion: no-preference) {
   .spinner { animation: spin 800ms linear infinite; }
@@ -302,3 +312,8 @@ a.quiet { display: inline-flex; align-items: center; min-height: 44px; border-ra
 .account-form button { justify-self: start; }
 .account-form .saved { margin: 0; color: var(--positive); }
 @media (max-width: 560px) { .account-form { grid-template-columns: minmax(0, 1fr); } }
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
