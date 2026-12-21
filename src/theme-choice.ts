@@ -2,6 +2,7 @@ import { sameOrigin } from './web-auth'
 
 export const THEMES = [
   { id: 'ledger', name: 'Ledger', note: 'Calm ink, light or dark' },
+  { id: 'ledger-dark', name: 'Ledger Dark', note: 'Calm ink, always dark' },
   { id: 'vaporwave', name: 'Vaporwave', note: 'Neon outrun, always dark' },
   { id: 'popart', name: 'Pop Art', note: 'Stars and stripes, always bright' },
 ] as const

@@ -15,6 +15,7 @@ services:
       interval: 2s
       timeout: 5s
       retries: 20
+
   app:
     build: .
     profiles: ["app"]
@@ -31,6 +32,7 @@ services:
       PGDATABASE: portfolio
       TZ: ${TZ:-UTC}
       DATABASE_URL: ""
+      WORKER_REFRESH_URL: http://worker-refresh:8081/refresh
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
       interval: 30s
@@ -40,6 +42,24 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  worker-refresh:
+    build: ./worker
+    profiles: ["app"]
+    restart: unless-stopped
+    entrypoint: ["python", "-m", "worker.http_server"]
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: portfolio
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      PGDATABASE: portfolio
+      TZ: ${TZ:-UTC}
+      DATABASE_URL: ""
+    depends_on:
+      db:
+        condition: service_healthy
+
   worker:
     build: ./worker
     profiles: ["worker"]
@@ -54,6 +74,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
   scheduler:
     build: ./worker
     profiles: ["scheduler"]
@@ -71,6 +92,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
   live:
     build: ./worker
     profiles: ["live"]
@@ -88,5 +110,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
 volumes:
   portfolio-db:

@@ -168,5 +168,216 @@
     },
     "source": "https://www.spglobal.com/spdji/en/indices/equity/sp-500/",
     "as_of": "2026-10-23"
+  },
+  "IUSA.DE": {
+    "weights": {
+      "United States": "100"
+    },
+    "source": "https://www.ishares.com/de/privatanleger/de/produkte/251900/",
+    "as_of": "2026-10-23"
+  },
+  "SXR8.DE": {
+    "weights": {
+      "United States": "100"
+    },
+    "source": "https://www.ishares.com/de/privatanleger/de/produkte/253743/",
+    "as_of": "2026-10-23"
+  },
+  "EUNL.DE": {
+    "weights": {
+      "United States": "72.38",
+      "Japan": "6.00",
+      "Canada": "3.79",
+      "United Kingdom": "2.66",
+      "Switzerland": "2.21",
+      "France": "2.18",
+      "Germany": "1.69",
+      "Netherlands": "1.67",
+      "Australia": "1.43",
+      "Spain": "1.04",
+      "Italy": "0.77",
+      "Hong Kong": "0.72",
+      "Sweden": "0.65",
+      "Singapore": "0.58"
+    },
+    "source": "https://www.ishares.com/de/privatanleger/de/produkte/251882/",
+    "as_of": "2026-09-30"
+  },
+  "MWOL.DE": {
+    "weights": {
+      "United States": "72.38",
+      "Japan": "6.00",
+      "Canada": "3.79",
+      "United Kingdom": "2.66",
+      "Switzerland": "2.21",
+      "France": "2.18",
+      "Germany": "1.69",
+      "Netherlands": "1.67",
+      "Australia": "1.43",
+      "Spain": "1.04",
+      "Italy": "0.77",
+      "Hong Kong": "0.72",
+      "Sweden": "0.65",
+      "Singapore": "0.58"
+    },
+    "source": "https://www.amundietf.de/de/privatanleger/products/equity/amundi-core-msci-world-swap-ucits-etf-dist/lu2572257124",
+    "as_of": "2026-09-30"
+  },
+  "AMEW.DE": {
+    "weights": {
+      "United States": "72.38",
+      "Japan": "6.00",
+      "Canada": "3.79",
+      "United Kingdom": "2.66",
+      "Switzerland": "2.21",
+      "France": "2.18",
+      "Germany": "1.69",
+      "Netherlands": "1.67",
+      "Australia": "1.43",
+      "Spain": "1.04",
+      "Italy": "0.77",
+      "Hong Kong": "0.72",
+      "Sweden": "0.65",
+      "Singapore": "0.58"
+    },
+    "source": "https://www.amundietf.de/de/privatanleger/products/equity/amundi-core-msci-world-swap-ucits-etf-dist/lu2572257124",
+    "as_of": "2026-09-30"
+  },
+  "AHYQ.DE": {
+    "weights": {
+      "United States": "72.38",
+      "Japan": "6.00",
+      "Canada": "3.79",
+      "United Kingdom": "2.66",
+      "Switzerland": "2.21",
+      "France": "2.18",
+      "Germany": "1.69",
+      "Netherlands": "1.67",
+      "Australia": "1.43",
+      "Spain": "1.04",
+      "Italy": "0.77",
+      "Hong Kong": "0.72",
+      "Sweden": "0.65",
+      "Singapore": "0.58"
+    },
+    "source": "https://www.amundietf.de/de/privatanleger/products/equity/amundi-core-msci-world-swap-ucits-etf-dist/lu2572257124",
+    "as_of": "2026-09-30"
+  },
+  "EXSA.DE": {
+    "weights": {
+      "United Kingdom": "22.87",
+      "France": "14.76",
+      "Switzerland": "13.51",
+      "Germany": "13.10",
+      "Netherlands": "8.36",
+      "Spain": "6.03",
+      "Italy": "5.74",
+      "Sweden": "4.76",
+      "Denmark": "2.55",
+      "Finland": "1.97",
+      "Belgium": "1.84",
+      "Norway": "1.24",
+      "Poland": "1.02",
+      "Ireland": "0.72",
+      "Austria": "0.67",
+      "Greece": "0.54"
+    },
+    "source": "https://www.ishares.com/de/privatanleger/de/produkte/251931/",
+    "as_of": "2026-09-30"
+  },
+  "EUNK.DE": {
+    "weights": {
+      "United Kingdom": "22.87",
+      "France": "14.76",
+      "Switzerland": "13.51",
+      "Germany": "13.10",
+      "Netherlands": "8.36",
+      "Spain": "6.03",
+      "Italy": "5.74",
+      "Sweden": "4.76",
+      "Denmark": "2.55",
+      "Finland": "1.97",
+      "Belgium": "1.84",
+      "Norway": "1.24",
+      "Poland": "1.02",
+      "Ireland": "0.72",
+      "Austria": "0.67",
+      "Greece": "0.54"
+    },
+    "source": "https://www.ishares.com/de/privatanleger/de/produkte/251861/",
+    "as_of": "2026-09-30"
+  },
+  "EQQQ.MI": {
+    "weights": {
+      "United States": "94.81",
+      "Ireland": "1.79",
+      "Netherlands": "1.38",
+      "Canada": "0.91",
+      "United Kingdom": "0.73"
+    },
+    "source": "https://www.invesco.com/de/de/financial-products/etfs/invesco-eqqq-nasdaq-100-ucits-etf-acc.html",
+    "as_of": "2026-09-30"
+  },
+  "EQQB.DE": {
+    "weights": {
+      "United States": "94.81",
+      "Ireland": "1.79",
+      "Netherlands": "1.38",
+      "Canada": "0.91",
+      "United Kingdom": "0.73"
+    },
+    "source": "https://www.invesco.com/de/de/financial-products/etfs/invesco-eqqq-nasdaq-100-ucits-etf-acc.html",
+    "as_of": "2026-09-30"
+  },
+  "LQQ.PA": {
+    "weights": {
+      "United States": "94.81",
+      "Ireland": "1.79",
+      "Netherlands": "1.38",
+      "Canada": "0.91",
+      "United Kingdom": "0.73"
+    },
+    "source": "https://www.amundietf.de/de/privatanleger/products/equity/amundi-nasdaq100-daily-2x-leveraged-ucits-etf-acc/fr0010342592",
+    "as_of": "2026-09-30"
+  },
+  "LQQ.DE": {
+    "weights": {
+      "United States": "94.81",
+      "Ireland": "1.79",
+      "Netherlands": "1.38",
+      "Canada": "0.91",
+      "United Kingdom": "0.73"
+    },
+    "source": "https://www.amundietf.de/de/privatanleger/products/equity/amundi-nasdaq100-daily-2x-leveraged-ucits-etf-acc/fr0010342592",
+    "as_of": "2026-09-30"
+  },
+  "IS3N.DE": {
+    "weights": {
+      "China": "26.5",
+      "Taiwan": "19.5",
+      "India": "18.5",
+      "Korea": "11.5",
+      "Brazil": "4.5",
+      "Saudi Arabia": "3.8",
+      "South Africa": "3.0",
+      "Mexico": "2.1",
+      "Indonesia": "1.6",
+      "United Arab Emirates": "1.3",
+      "Thailand": "1.3",
+      "Malaysia": "1.3",
+      "Poland": "0.9"
+    },
+    "source": "https://www.ishares.com/de/privatanleger/de/produkte/264659/",
+    "as_of": "2026-09-30"
+  },
+  "SXR1.DE": {
+    "weights": {
+      "Australia": "61.5",
+      "Hong Kong": "17.5",
+      "Singapore": "13.5",
+      "New Zealand": "2.5"
+    },
+    "source": "https://www.ishares.com/de/privatanleger/de/produkte/253741/",
+    "as_of": "2026-09-30"
   }
 }

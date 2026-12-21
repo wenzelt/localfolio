@@ -2,6 +2,7 @@ import type { Sql } from 'postgres'
 import { InputError } from './input-error'
 import { localDate } from './local-date'
 import { addTransaction, DuplicateTransactionError, hasCachedPrice } from './ledger-entry'
+import { parseCryptoSymbol, quoteCryptoSymbol, searchCryptoSymbols } from './crypto'
 import { quoteSymbol, searchSymbols } from './yahoo'
 import { refuse, reply } from './route-guard'
 import type { Session } from './route-guard'
@@ -10,7 +11,7 @@ type Deps = Session & { fetch?: typeof fetch; yahooBase?: string }
 const recordable = ['EUR', 'USD']
 
 const fail = (status: number, error: string, extra: Record<string, unknown> = {}) => reply(status, { error, ...extra })
-const unreachable = () => fail(502, 'Yahoo Finance is not reachable right now')
+const unreachable = (provider = 'Yahoo Finance') => fail(502, `${provider} is not reachable right now`)
 
 // Messages from the Yahoo client that describe the person's input rather than an outage.
 const inputProblem = (error: unknown) => error instanceof Error && /^(Search text is too long|Invalid symbol)/.test(error.message)
@@ -18,10 +19,15 @@ const inputProblem = (error: unknown) => error instanceof Error && /^(Search tex
 export async function searchSymbolsRoute(request: Request, deps: Deps): Promise<Response> {
   const refused = refuse(request, deps, { write: false })
   if (refused) return refused
+  const query = new URL(request.url).searchParams.get('q') ?? ''
+  const cryptoMatches = searchCryptoSymbols(query)
   try {
-    const matches = await searchSymbols(new URL(request.url).searchParams.get('q') ?? '', deps.fetch, deps.yahooBase)
+    const yahooMatches = await searchSymbols(query, deps.fetch, deps.yahooBase)
+    const seen = new Set(cryptoMatches.map((item) => item.symbol))
+    const matches = [...cryptoMatches, ...yahooMatches.filter((item) => !seen.has(item.symbol))]
     return reply(200, { matches })
   } catch (error) {
+    if (cryptoMatches.length > 0) return reply(200, { matches: cryptoMatches })
     return inputProblem(error) ? fail(400, (error as Error).message) : unreachable()
   }
 }
@@ -30,6 +36,15 @@ export async function quoteSymbolRoute(request: Request, deps: Deps): Promise<Re
   const refused = refuse(request, deps, { write: false })
   if (refused) return refused
   const symbol = new URL(request.url).searchParams.get('symbol') ?? ''
+  if (parseCryptoSymbol(symbol) !== null) {
+    try {
+      const quote = await quoteCryptoSymbol(symbol, deps.fetch)
+      if (quote === null) return fail(404, `${symbol} was not found on CoinGecko`)
+      return reply(200, { ...quote, supported: recordable.includes(quote.currency) })
+    } catch {
+      return unreachable('CoinGecko')
+    }
+  }
   try {
     const quote = await quoteSymbol(symbol, deps.fetch, deps.yahooBase)
     if (quote === null) return fail(404, `${symbol} was not found on Yahoo Finance`)
@@ -62,16 +77,28 @@ export async function createBuy(request: Request, deps: Deps & { sql: Sql }): Pr
   if (refused) return refused
   const buy = parseBuy(await request.text())
   if (buy === null) return fail(400, 'The buy form could not be read')
-  const symbol = buy.symbol.trim()
+  const symbol = buy.symbol.trim().toUpperCase()
   if (buy.date.slice(0, 10) > localDate(deps.now)) return fail(400, 'A buy cannot be dated in the future')
-  // Checked against Yahoo again here, so a mistyped or forged symbol cannot create a position the worker could never price.
-  let quote: Awaited<ReturnType<typeof quoteSymbol>>
-  try {
-    quote = await quoteSymbol(symbol, deps.fetch, deps.yahooBase)
-  } catch (error) {
-    return inputProblem(error) ? fail(400, (error as Error).message) : unreachable()
+
+  const isCrypto = parseCryptoSymbol(symbol) !== null
+  let quote: { currency: string } | null
+  if (isCrypto) {
+    try {
+      quote = await quoteCryptoSymbol(symbol, deps.fetch)
+    } catch {
+      return unreachable('CoinGecko')
+    }
+    if (quote === null) return fail(400, `${symbol} was not found on CoinGecko`)
+  } else {
+    // Checked against Yahoo again here, so a mistyped or forged symbol cannot create a position the worker could never price.
+    try {
+      quote = await quoteSymbol(symbol, deps.fetch, deps.yahooBase)
+    } catch (error) {
+      return inputProblem(error) ? fail(400, (error as Error).message) : unreachable()
+    }
+    if (quote === null) return fail(400, `${symbol} was not found on Yahoo Finance`)
   }
-  if (quote === null) return fail(400, `${symbol} was not found on Yahoo Finance`)
+
   if (!recordable.includes(quote.currency)) return fail(400, `${symbol} is quoted in ${quote.currency}; only EUR and USD can be recorded`)
   try {
     const { id } = await addTransaction(deps.sql, {

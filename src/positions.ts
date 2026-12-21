@@ -29,8 +29,12 @@ export function positionReport(
     const symbols = [...new Set(activities.map((activity) => activity.symbol))].sort()
     return symbols.map((symbol) => {
       const trades = activities.filter((activity) => activity.symbol === symbol).sort(chronological)
-      const identity = { accountId: account.id, accountName: account.name,
-        isExcluded: account.isExcluded, symbol }
+      const identity = {
+        accountId: account.id,
+        accountName: account.name,
+        isExcluded: account.isExcluded,
+        symbol,
+      }
       const needsFx = eurPerUsdByDate === undefined
         ? new Set(trades.map((trade) => trade.currency)).size > 1
         : trades.some((trade) => trade.currency === 'USD' && eurPerUsdByDate[trade.date.slice(0, 10)] === undefined)
@@ -38,15 +42,24 @@ export function positionReport(
         return { ...identity, status: 'historical-fx-required' as const }
       }
       const position = calculatePosition(trades.map((trade) => ({
-        type: trade.type, currency: trade.currency, quantity: trade.quantity,
-        unitPrice: trade.unitPrice, fee: trade.fee,
+        type: trade.type,
+        currency: trade.currency,
+        quantity: trade.quantity,
+        unitPrice: trade.unitPrice,
+        fee: trade.fee,
         eurPerUsd: eurPerUsdByDate?.[trade.date.slice(0, 10)],
       })), eurPerUsdByDate === undefined ? undefined : 'EUR')
       // A holding bought only in USD keeps its USD cost basis next to the EUR one.
       const nativeInvested: { nativeInvested?: string } = eurPerUsdByDate !== undefined && trades.every((trade) => trade.currency === 'USD')
-        ? { nativeInvested: calculatePosition(trades.map((trade) => ({
-          type: trade.type, currency: trade.currency, quantity: trade.quantity,
-          unitPrice: trade.unitPrice, fee: trade.fee }))).invested }
+        ? {
+            nativeInvested: calculatePosition(trades.map((trade) => ({
+              type: trade.type,
+              currency: trade.currency,
+              quantity: trade.quantity,
+              unitPrice: trade.unitPrice,
+              fee: trade.fee,
+            }))).invested,
+          }
         : {}
       return { ...identity, status: 'calculated' as const, ...position, ...nativeInvested }
     })
@@ -88,9 +101,31 @@ export function combinePositions(positions: ReturnType<typeof positionReport>) {
     const nativeInvested = natives.every((native) => native !== undefined)
       ? { nativeInvested: formatFraction(natives.reduce<Fraction>((sum, native) => add(sum, signedDecimalToFraction(native ?? '0')), zero)) } : {}
     return {
-      symbol, accounts, status: 'calculated' as const, currency: calculated[0].currency,
-      quantity: formatFraction(quantity), averageCost: quantity.numerator > 0n ? formatFraction(divide(invested, quantity)) : '0',
-      invested: formatFraction(invested), realizedGain: formatFraction(total('realizedGain')), ...nativeInvested,
+      symbol,
+      accounts,
+      status: 'calculated' as const,
+      currency: calculated[0].currency,
+      quantity: formatFraction(quantity),
+      averageCost: quantity.numerator > 0n ? formatFraction(divide(invested, quantity)) : '0',
+      invested: formatFraction(invested),
+      realizedGain: formatFraction(total('realizedGain')),
+      ...nativeInvested,
     }
   })
+}
+
+// Positions scoped to one included account.
+export function accountPositions(positions: ReturnType<typeof positionReport>, accountId: string) {
+  return positions
+    .filter((position) => !position.isExcluded && position.accountId === accountId)
+    .map((position) => ({
+      ...position,
+      accounts: [{ id: position.accountId, name: position.accountName }],
+    }))
+}
+
+// Positions combined across a selected subset of included accounts.
+export function combineAccountPositions(positions: ReturnType<typeof positionReport>, accountIds: string[]) {
+  const allowed = new Set(accountIds)
+  return combinePositions(positions.filter((position) => !position.isExcluded && allowed.has(position.accountId)))
 }
