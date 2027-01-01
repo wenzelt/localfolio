@@ -351,6 +351,17 @@
     "source": "https://www.amundietf.de/de/privatanleger/products/equity/amundi-nasdaq100-daily-2x-leveraged-ucits-etf-acc/fr0010342592",
     "as_of": "2026-09-30"
   },
+  "L8I7.DE": {
+    "weights": {
+      "United States": "94.81",
+      "Ireland": "1.79",
+      "Netherlands": "1.38",
+      "Canada": "0.91",
+      "United Kingdom": "0.73"
+    },
+    "source": "https://www.amundietf.de/de/privatanleger/products/equity/amundi-nasdaq100-daily-2x-leveraged-ucits-etf-acc/fr0010342592",
+    "as_of": "2026-09-30"
+  },
   "IS3N.DE": {
     "weights": {
       "China": "26.5",

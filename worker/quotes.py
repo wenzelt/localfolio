@@ -31,7 +31,7 @@ def refresh_quotes(connection, symbols, ticker_factory=None, fetcher=None):
                 observed_on date NOT NULL,
                 price numeric NOT NULL CHECK (price > 0 AND price < 'Infinity'::numeric),
                 currency text NOT NULL CHECK (currency IN ('EUR', 'USD')),
-                source text NOT NULL DEFAULT 'yfinance' CHECK (source IN ('yfinance', 'coingecko', 'bitvavo')),
+                source text NOT NULL DEFAULT 'yfinance' CHECK (source IN ('yfinance', 'coingecko', 'bitvavo', 'derived')),
                 fetched_at timestamptz NOT NULL DEFAULT now()
             )
         ''')
@@ -42,7 +42,7 @@ def refresh_quotes(connection, symbols, ticker_factory=None, fetcher=None):
         connection.execute('''
             ALTER TABLE security_quotes
             ADD CONSTRAINT security_quotes_source_check
-            CHECK (source IN ('yfinance', 'coingecko', 'bitvavo'))
+            CHECK (source IN ('yfinance', 'coingecko', 'bitvavo', 'derived'))
         ''')
         for quote in quotes:
             connection.execute(

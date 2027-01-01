@@ -13,7 +13,8 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from worker.clock import local_today
-from worker.symbols import yahoo_symbol
+from worker.derivatives import load_derivatives
+from worker.symbols import is_crypto_symbol, yahoo_symbol
 
 
 CREATE_TABLE = '''CREATE TABLE IF NOT EXISTS security_countries (
@@ -24,6 +25,7 @@ UPSERT = '''INSERT INTO security_countries (symbol, weights, source, as_of)
     SET weights=EXCLUDED.weights, source=EXCLUDED.source,
     as_of=EXCLUDED.as_of, fetched_at=now()'''
 SELECT_SOURCE = 'SELECT source FROM security_countries WHERE symbol = %s'
+SELECT_WEIGHTS = 'SELECT weights, as_of FROM security_countries WHERE symbol = %s'
 FUND_TYPES = ('ETF', 'MUTUALFUND')
 
 
@@ -121,12 +123,22 @@ def cached_from_other_source(connection, symbol, source):
     return row is not None and row[0] != source
 
 
+def _read_cached_country(connection, symbol):
+    with connection.transaction():
+        row = connection.execute(SELECT_WEIGHTS, (symbol,)).fetchone()
+    if row is None:
+        return None
+    weights = row[0] if isinstance(row[0], dict) else json.loads(row[0])
+    return weights, row[1]
+
+
 def refresh_countries(connection, symbols, fund_isins, ticker_factory=None, fetch=fetch_page, pause=time.sleep, look_through=True, today=None):
     if ticker_factory is None:
         import yfinance
         ticker_factory = yfinance.Ticker
     with connection.transaction():
         connection.execute(CREATE_TABLE)
+    derivatives = load_derivatives(connection)
     holding_countries = {}
 
     def holding_country(symbol):
@@ -139,37 +151,63 @@ def refresh_countries(connection, symbols, fund_isins, ticker_factory=None, fetc
                 holding_countries[symbol] = None
         return holding_countries[symbol]
 
-    count = 0
-    for symbol in sorted(set(symbols)):
-        try:
-            if symbol in fund_isins:
-                source = f'https://www.justetf.com/en/etf-profile.html?isin={fund_isins[symbol]}'
-                pause(3)
-                html = fetch(source)
-                weights = parse_countries(html)
-                as_of = parse_source_date(html)
+    def resolve_and_store(symbol):
+        if is_crypto_symbol(symbol):
+            return False
+        if symbol in fund_isins:
+            source = f'https://www.justetf.com/en/etf-profile.html?isin={fund_isins[symbol]}'
+            pause(3)
+            html = fetch(source)
+            weights = parse_countries(html)
+            as_of = parse_source_date(html)
+        else:
+            quote_symbol = yahoo_symbol(symbol)
+            ticker = ticker_factory(quote_symbol)
+            info = ticker.get_info()
+            if info.get('quoteType') == 'EQUITY' and info.get('country'):
+                weights = {info['country']: '100'}
+                source = f'https://finance.yahoo.com/quote/{quote_symbol}/profile/'
+                as_of = today or local_today()
+            elif look_through and info.get('quoteType') in FUND_TYPES:
+                source = f'https://finance.yahoo.com/quote/{quote_symbol}/holdings/'
+                if cached_from_other_source(connection, symbol, source):
+                    print(f'Country lookup skipped for {symbol}: keeping the composition from another source', file=sys.stderr)
+                    return False
+                weights = look_through_weights(ticker.funds_data.top_holdings, holding_country)
+                if not weights:
+                    print(f'Country lookup skipped for {symbol}: no top holding with a known country', file=sys.stderr)
+                    return False
+                as_of = None
             else:
-                quote_symbol = yahoo_symbol(symbol)
-                ticker = ticker_factory(quote_symbol)
-                info = ticker.get_info()
-                if info.get('quoteType') == 'EQUITY' and info.get('country'):
-                    weights = {info['country']: '100'}
-                    source = f'https://finance.yahoo.com/quote/{quote_symbol}/profile/'
-                    as_of = today or local_today()
-                elif look_through and info.get('quoteType') in FUND_TYPES:
-                    source = f'https://finance.yahoo.com/quote/{quote_symbol}/holdings/'
-                    if cached_from_other_source(connection, symbol, source):
-                        print(f'Country lookup skipped for {symbol}: keeping the composition from another source', file=sys.stderr)
-                        continue
-                    weights = look_through_weights(ticker.funds_data.top_holdings, holding_country)
-                    if not weights:
-                        print(f'Country lookup skipped for {symbol}: no top holding with a known country', file=sys.stderr)
-                        continue
-                    as_of = None
-                else:
-                    continue
+                return False
+        with connection.transaction():
+            connection.execute(UPSERT, (symbol, json.dumps(weights), source, as_of))
+        return True
+
+    regular_symbols = sorted({s for s in symbols if s not in derivatives})
+    derivative_symbols = sorted({s for s in symbols if s in derivatives})
+
+    count = 0
+    for symbol in regular_symbols:
+        try:
+            if resolve_and_store(symbol):
+                count += 1
+        except Exception as error:
+            print(f'Country lookup failed for {symbol}: {failure_reason(error)}', file=sys.stderr)
+
+    for symbol in derivative_symbols:
+        try:
+            underlying = derivatives[symbol]['underlying_symbol']
+            cached = _read_cached_country(connection, underlying)
+            if cached is None:
+                resolve_and_store(underlying)
+                cached = _read_cached_country(connection, underlying)
+            if cached is None:
+                print(f'Country lookup skipped for {symbol}: underlying {underlying} has no country composition', file=sys.stderr)
+                continue
+            weights, as_of = cached
             with connection.transaction():
-                connection.execute(UPSERT, (symbol, json.dumps(weights), source, as_of))
+                connection.execute(UPSERT, (symbol, json.dumps(weights), f'derived:{underlying}', as_of))
             count += 1
         except Exception as error:
             print(f'Country lookup failed for {symbol}: {failure_reason(error)}', file=sys.stderr)

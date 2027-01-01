@@ -7,6 +7,7 @@ import { withCash } from '../src/cash'
 import { readDailyMovement } from '../src/daily-movement'
 import { readSecurityNames } from '../src/security-names'
 import { readCountryCompositions } from '../src/country-cache'
+import { readDerivativeBySymbol } from '../src/derivative-routes'
 import { Dashboard } from '../src/dashboard'
 import { readPerformanceReport } from '../src/performance-report'
 import { openReadOnly } from '../src/valuation-cli'
@@ -17,6 +18,7 @@ import { authenticated } from '../src/web-auth'
 import { localDate } from '../src/local-date'
 import { decimalToFraction, divide, formatFraction, multiply, signedDecimalToFraction, subtract } from '../src/fraction'
 import type { PositionHoldingRow } from '../src/positions-table'
+import type { PositionTransactionRow } from '../src/position-transactions'
 
 export const dynamic = 'force-dynamic'
 const sql = openReadOnly(process.env.DATABASE_URL ?? '')
@@ -67,6 +69,37 @@ export default async function Page({
   const isSymbolScoped = symbol !== undefined
   const position = isSymbolScoped ? scopedPositions.find((holding) => holding.symbol === symbol) : undefined
   if (isSymbolScoped && !position) notFound()
+
+  const derivative = position ? await readDerivativeBySymbol(sql, position.symbol) : null
+  const positionTransactions: PositionTransactionRow[] = position
+    ? (await sql`
+        SELECT t.id::text,
+               to_char(t.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS date,
+               a.name AS account_name,
+               t.type,
+               coalesce(t.quantity::text, '') AS quantity,
+               coalesce(t.unit_price::text, '') AS unit_price,
+               coalesce(t.fee::text, '0') AS fee,
+               t.currency,
+               t.comment
+        FROM transactions t
+        JOIN accounts a ON a.id = t.account_id
+        WHERE t.symbol = ${position.symbol}
+          AND NOT a.is_excluded
+          ${selectedAccountIds.length > 0 ? sql`AND t.account_id IN ${sql(selectedAccountIds)}` : sql``}
+        ORDER BY t.occurred_at DESC, t.seq DESC
+      `).map((row) => ({
+        id: row.id as string,
+        date: row.date as string,
+        accountName: row.account_name as string,
+        type: row.type as string,
+        quantity: row.quantity as string,
+        unitPrice: row.unit_price as string,
+        fee: row.fee as string,
+        currency: row.currency as string,
+        comment: (row.comment as string | null) ?? null,
+      }))
+    : []
 
   const reportScope = position
     ? { symbol: position.symbol, ...(selectedAccountIds.length > 0 ? { accountIds: selectedAccountIds } : {}) }
@@ -139,6 +172,8 @@ export default async function Page({
       hidden={view.hidden}
       theme={parseTheme(jar.toString())}
       position={position}
+      derivative={derivative}
+      positionTransactions={positionTransactions}
       daily={daily}
       holdings={holdings}
       countries={!position ? await readCountryCompositions(sql) : {}}
