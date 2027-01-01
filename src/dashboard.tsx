@@ -15,6 +15,10 @@ import type { Theme } from './theme-choice'
 import { PositionsTable } from './positions-table'
 import type { PositionHoldingRow } from './positions-table'
 import { AccountFilter } from './account-filter'
+import type { DerivativeRecord } from './derivative-routes'
+import { DerivativeSettingsControl } from './derivative-settings-control'
+import { PositionTransactions } from './position-transactions'
+import type { PositionTransactionRow } from './position-transactions'
 
 type Report = Awaited<ReturnType<typeof readPerformanceReport>>
 type Position = (
@@ -78,6 +82,8 @@ export function Dashboard({
   hidden = false,
   theme = 'ledger',
   position,
+  derivative = null,
+  positionTransactions = [],
   daily = [],
   holdings = [],
   countries = {},
@@ -89,6 +95,8 @@ export function Dashboard({
   hidden?: boolean
   theme?: Theme
   position?: Position
+  derivative?: DerivativeRecord | null
+  positionTransactions?: PositionTransactionRow[]
   daily?: Parameters<typeof DailyHeatmap>[0]['items']
   holdings?: PositionHoldingRow[]
   countries?: Record<string, CountryComposition>
@@ -119,8 +127,9 @@ export function Dashboard({
   }
 
   const holders = position?.accounts.map((account) => account.name).join(', ')
+  const buyBase = position && derivative ? '/derivatives' : '/buy'
   const buyMore = position
-    ? `/buy?${position.accounts.length === 1 ? `account=${encodeURIComponent(position.accounts[0].id)}&` : ''}symbol=${encodeURIComponent(position.symbol)}`
+    ? `${buyBase}?${position.accounts.length === 1 ? `account=${encodeURIComponent(position.accounts[0].id)}&` : ''}symbol=${encodeURIComponent(position.symbol)}`
     : selectedAccountIds.length === 1
       ? `/buy?account=${encodeURIComponent(selectedAccountIds[0])}`
       : '/buy'
@@ -146,6 +155,7 @@ export function Dashboard({
       <a href={hidden ? '/?hide=1' : '/'} className="brand">{pop ? <StarMark className="mark star-mark" /> : <Mark />}<span>Localfolio</span></a>
       <div className="actions">
         <a className="quiet add-buy" href={buyMore}>Add buy</a>
+        <a className="quiet add-buy" href="/derivatives">Add derivative</a>
         <PrivacyToggle href={`/?${scope}period=${period}${hidden ? '&hide=0' : '&hide=1'}`} hidden={hidden} />
         <ThemePicker theme={theme} />
         <form action="/logout" method="post"><button type="submit" className="quiet">Log out</button></form>
@@ -197,6 +207,8 @@ export function Dashboard({
           {nativeValue !== null && <div><dt>Value · USD</dt><dd>{hidden ? mask : formatUsd(nativeValue)}</dd></div>}
         </dl> : <p role="status">Historical FX required to calculate this position.</p>}
       </section>}
+      {position && derivative && <DerivativeSettingsControl derivative={derivative} />}
+      {position && positionTransactions.length > 0 && <PositionTransactions items={positionTransactions} hidden={hidden} />}
       {position?.accounts.map((account) => <RemovePositionControl key={account.id} accountId={account.id} accountName={account.name} symbol={position.symbol} named={position.accounts.length > 1} />)}
       <section className="card">
         {pop && <StarSticker label="Stars & stripes" />}

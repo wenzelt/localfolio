@@ -21,7 +21,7 @@ def refresh_price_history(connection, symbols, start, end, ticker_factory=None, 
                 observed_on date NOT NULL,
                 close numeric NOT NULL CHECK (close > 0 AND close < 'Infinity'::numeric),
                 currency text NOT NULL CHECK (currency IN ('EUR', 'USD')),
-                source text NOT NULL DEFAULT 'yfinance' CHECK (source IN ('yfinance', 'coingecko', 'bitvavo')),
+                source text NOT NULL DEFAULT 'yfinance' CHECK (source IN ('yfinance', 'coingecko', 'bitvavo', 'derived')),
                 fetched_at timestamptz NOT NULL DEFAULT now(),
                 PRIMARY KEY (symbol, observed_on)
             )
@@ -33,7 +33,7 @@ def refresh_price_history(connection, symbols, start, end, ticker_factory=None, 
         connection.execute('''
             ALTER TABLE security_prices
             ADD CONSTRAINT security_prices_source_check
-            CHECK (source IN ('yfinance', 'coingecko', 'bitvavo'))
+            CHECK (source IN ('yfinance', 'coingecko', 'bitvavo', 'derived'))
         ''')
         for row in rows:
             connection.execute(

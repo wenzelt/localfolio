@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from worker.clock import local_today
+from worker.derivatives import load_derivative_symbols, refresh_derivatives
 from worker.fx import refresh_rates
 from worker.prices import refresh_price_history
 from worker.quotes import refresh_quotes
@@ -95,19 +96,28 @@ def refresh_import(connection, today, dry_run=False, rates=refresh_rates, quotes
         history = f'{history_start}..{end}' if history_start else 'none'
         return (f"Dry run: FX {start}..{end}, {len(plan['symbols'])} quote symbols, "
                 f"price history {history} for {len(plan['historyStarts'])} symbols; nothing fetched or written")
+    derivative_symbols = load_derivative_symbols(connection)
     fx_count = rates(connection, start, end)
     quote_count = price_count = 0
     failures = []
     for symbol in plan['symbols']:
+        if symbol in derivative_symbols:
+            continue
         try:
             quote_count += quotes(connection, [symbol])
         except Exception as error:
             failures.append(f'{symbol} ({failure_reason(error)})')
     for symbol, first_day in plan['historyStarts'].items():
+        if symbol in derivative_symbols:
+            continue
         try:
             price_count += prices(connection, [symbol], first_day.isoformat(), end)
         except Exception as error:
             failures.append(f'{symbol} history ({failure_reason(error)})')
+    d_quotes, d_prices, d_failures = refresh_derivatives(connection, today, intraday=False)
+    quote_count += d_quotes
+    price_count += d_prices
+    failures.extend(d_failures)
     summary = (f'Processed {fx_count} FX observations, {quote_count} security quotes '
                f'and {price_count} price history rows')
     return f"{summary}; {len(failures)} failed: {', '.join(failures)}" if failures else summary
@@ -117,14 +127,20 @@ def refresh_intraday(connection, today, rates=refresh_rates, prices=refresh_pric
     """Re-fetch the recent window for held symbols so today's partial bar stays current."""
     start, end = (today - timedelta(days=INTRADAY_WINDOW_DAYS)).isoformat(), today.isoformat()
     symbols = plan_refresh(load_activities(connection), today)['symbols']
+    derivative_symbols = load_derivative_symbols(connection)
     fx_count = rates(connection, start, end)
     price_count = 0
     failures = []
     for symbol in symbols:
+        if symbol in derivative_symbols:
+            continue
         try:
             price_count += prices(connection, [symbol], start, end)
         except Exception as error:
             failures.append(f'{symbol} ({failure_reason(error)})')
+    _, d_prices, d_failures = refresh_derivatives(connection, today, intraday=True)
+    price_count += d_prices
+    failures.extend(d_failures)
     summary = f'Processed {fx_count} FX observations and {price_count} price rows'
     return f"{summary}; {len(failures)} failed: {', '.join(failures)}" if failures else summary
 
@@ -168,7 +184,11 @@ def main(argv=None):
                 summary = refresh_import(connection, today, dry_run=args.dry_run)
             if not args.dry_run:
                 from worker.names import refresh_names
-                symbols = plan_refresh(load_activities(connection), today)['historySymbols']
+                derivative_symbols = load_derivative_symbols(connection)
+                symbols = [
+                    s for s in plan_refresh(load_activities(connection), today)['historySymbols']
+                    if s not in derivative_symbols
+                ]
                 refresh_names(connection, symbols)
             return summary
 

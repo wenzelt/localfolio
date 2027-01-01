@@ -2,7 +2,7 @@
 
 Release notes and validation: [v0.2.0](docs/releases/v0.2.0.md) (earlier: [v0.1.0](docs/releases/v0.1.0.md)).
 
-A self-hosted, single-owner portfolio tracker inspired by Ghostfolio. It reads a Ghostfolio JSON export, caches Yahoo Finance prices, USD/EUR rates, and `*-EUR` crypto prices (via the public Bitvavo API) with a Python worker, and shows EUR performance on a password-protected dashboard. Scope and acceptance criteria: [docs/user-stories.md](docs/user-stories.md).
+A self-hosted, single-owner portfolio tracker inspired by Ghostfolio. It reads a Ghostfolio JSON export, caches Yahoo Finance prices, USD/EUR rates, `*-EUR` crypto prices (via the public Bitvavo API), and derived derivative valuations with a Python worker, and shows EUR performance on a password-protected dashboard. Scope and acceptance criteria: [docs/user-stories.md](docs/user-stories.md).
 
 Optional AI-client integration: [local MCP server setup and write safeguards](docs/mcp.md).
 
@@ -11,6 +11,8 @@ Optional AI-client integration: [local MCP server setup and write safeguards](do
 - **Multi-account filtering & Favorite view:** Switch between **All accounts**, a single account, or a custom multi-account selection, and save a `★ Favorite` view in a browser cookie.
 - **On-demand price refresh:** Use **Refresh prices** in the dashboard header to fetch the latest 7 days of prices and FX rates through the internal `worker-refresh` service (authenticated, 60-second cooldown).
 - **Detailed positions analysis:** Expand **All positions - detailed analysis** for a sortable table with quantity, weighted average buy price, current price, invested capital, portfolio share %, market value, and unrealized P/L (€ and %).
+- **Per-position transaction list & single-row delete:** Open any position to inspect all recorded transactions and delete individual entries with inline confirmation (no direct SQL needed).
+- **Derivatives support (Knock-Outs/Turbos & Factor certificates):** Add derivatives via **Add derivative** (`/derivatives`) linked to any Yahoo Finance or Bitvavo underlying, with live price/leverage preview, optional annual financing-cost drift, editable parameters in the position view, and automatic country-exposure inheritance from the underlying.
 - **Collapsible layout & Ledger Dark theme:** **All daily changes** under the daily heatmap, **All positions - detailed analysis**, and **Country exposure** can be expanded on demand. The theme picker includes a dedicated **Ledger Dark** theme.
 - **Crypto (`*-EUR`) support:** Search and price supported `*-EUR` crypto pairs directly in **Add buy** and in the worker via Bitvavo’s public API (no API key required).
 
@@ -34,7 +36,7 @@ docker compose version
 Download the project and enter its folder:
 
 ```sh
-git clone https://github.com/wenzelt/localfolio.git
+git clone [https://github.com/wenzelt/localfolio.git](https://github.com/wenzelt/localfolio.git)
 cd localfolio
 ```
 
@@ -77,20 +79,20 @@ Run the remaining commands from this folder. If you downloaded a ZIP instead, ex
 
 - **Coming from Ghostfolio?** Download the JSON file from Ghostfolio's activities export. Open [http://127.0.0.1:3000/import/ghostfolio](http://127.0.0.1:3000/import/ghostfolio), select that file and choose **Import export**. JSON is a structured data file; you do not need to edit it. The page reports how many records were created or skipped. Uploading the identical export again adds nothing; an invalid export saves nothing.
 - **Just trying the app?** Download [the sample export](docs/examples/ghostfolio-export.sample.json) and upload it the same way. It contains fictional example data. Use a separate test installation if you do not want example records mixed with real ones.
-- **No Ghostfolio data?** Use **Manage accounts** and **Add buy** below, or **Import positions** for a spreadsheet.
+- **No Ghostfolio data?** Use **Manage accounts** and **Add buy** / **Add derivative** below, or **Import positions** for a spreadsheet.
 
    More about supported exports: [docs/local-import.md](docs/local-import.md). The optional command-line route is documented after the setup steps.
 
 4. Create accounts with **Manage accounts** on the dashboard (`/accounts`): enter a name, EUR or USD currency, and an optional comment. Exact duplicate names are rejected. The page lists account activity and lets you permanently delete an account and all its transactions after typing its exact name. Deletion cannot be undone; back up first if needed.
 
    Details and validation rules: [docs/local-import.md](docs/local-import.md#manual-entry).
-   Purchases can also be added in the web app (**Add buy**), with search-as-you-type symbol lookup for Yahoo Finance securities and supported `*-EUR` crypto pairs (via Bitvavo): [docs/local-import.md](docs/local-import.md#adding-a-buy-in-the-web-app).
+   Purchases can also be added in the web app (**Add buy**), with search-as-you-type symbol lookup for Yahoo Finance securities and supported `*-EUR` crypto pairs (via Bitvavo): [docs/local-import.md](docs/local-import.md#adding-a-buy-in-the-web-app). Knock-Out/Turbo and Factor derivatives can be recorded under **Add derivative** (`/derivatives`).
 
    Current holdings can be loaded from a spreadsheet with **Import positions** on the dashboard (`/import`). Download the CSV template there; its header is `account,symbol,quantity,average_price,currency,date`. You get a preview before anything is saved, and repeat uploads skip identical rows. Rules: [docs/local-import.md](docs/local-import.md#bulk-import-through-the-ui).
 
    **Export transactions** on the dashboard downloads every transaction as one CSV file, oldest first, with the header `date,account,type,symbol,quantity,unit_price,fee,currency,comment,tags`. Use it to check your records in a spreadsheet. It is a readable copy, not a backup and not an import file; for a restorable copy see Backup and restore below. Columns and details: [docs/local-import.md](docs/local-import.md#exporting-transactions).
 
-5. Fetch prices and rates with the worker ([docs/yfinance-worker.md](docs/yfinance-worker.md)). Until this has run once, the dashboard has holdings but no prices. The one-off refresh derives everything it needs from your ledger (fetching equities/ETFs from Yahoo Finance and `*-EUR` crypto pairs from Bitvavo):
+5. Fetch prices and rates with the worker ([docs/yfinance-worker.md](docs/yfinance-worker.md)). Until this has run once, the dashboard has holdings but no prices. The one-off refresh derives everything it needs from your ledger (fetching equities/ETFs from Yahoo Finance, `*-EUR` crypto pairs from Bitvavo, and derived valuations for recorded derivatives):
 
    ```sh
    docker compose run --rm --entrypoint python worker -m worker.refresh --dry-run   # preview the range, no network
@@ -254,4 +256,4 @@ npx playwright install chromium firefox webkit
 npm run test:e2e
 ```
 
-The browser suite starts its own app at `[http://127.0.0.1:3100](http://127.0.0.1:3100)`, signs in with throwaway test credentials, and creates then drops the `e2e_dashboard` schema in `portfolio_test`. It reads connection details from `.env` but replaces the database name; it does not use the real portfolio or app password. Keep port 3100 free and run only one browser suite at a time.
+The browser suite starts its own app at [http://127.0.0.1:3100](http://127.0.0.1:3100), signs in with throwaway test credentials, and creates then drops the `e2e_dashboard` schema in `portfolio_test`. It reads connection details from `.env` but replaces the database name; it does not use the real portfolio or app password. Keep port 3100 free and run only one browser suite at a time.
